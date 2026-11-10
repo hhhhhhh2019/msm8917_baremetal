@@ -5,6 +5,7 @@
 #include "interrupts/interrupts.h"
 #include "log.h"
 #include "task.h"
+#include "utils.h"
 
 struct registers* timer_handler(u32 irq, struct registers* regs) {
     putc('.');
@@ -52,7 +53,5 @@ void main() {
 
     start_timer(1);
 
-    while (1) {
-        putc('1');
-    }
+    hang();
 }

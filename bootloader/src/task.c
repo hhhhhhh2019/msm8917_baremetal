@@ -1,6 +1,6 @@
 #include "task.h"
-#include "utils.h"
 #include "log.h"
+#include "utils.h"
 
 static task_t tasks[CONFIG_TASKS_MAX_COUNT];
 u8 task_stacks[CONFIG_TASKS_MAX_COUNT][CONFIG_TASK_STACK_SIZE]
@@ -8,7 +8,7 @@ u8 task_stacks[CONFIG_TASKS_MAX_COUNT][CONFIG_TASK_STACK_SIZE]
 static size_t curr_task;
 
 void task_system_init() {
-    curr_task = 0;
+    curr_task       = 0;
     tasks[0].exists = 1;
 }
 
@@ -24,7 +24,8 @@ struct registers* task_switch(struct registers* regs) {
 
 void task_create(void (*func)(void*), void* data) {
     size_t tid = 0;
-    for (; tid < CONFIG_TASKS_MAX_COUNT && tasks[tid].exists; tid++);
+    for (; tid < CONFIG_TASKS_MAX_COUNT && tasks[tid].exists; tid++)
+        ;
 
     if (tid == CONFIG_TASKS_MAX_COUNT) {
         // TODO: proper panic()
@@ -34,11 +35,11 @@ void task_create(void (*func)(void*), void* data) {
 
     void* top = (void*)task_stacks[tid] + CONFIG_TASK_STACK_SIZE;
 
-    tasks[tid].regs = top - sizeof(*tasks[tid].regs);
-    tasks[tid].regs->sp = (u64)top;
-    tasks[tid].regs->elr = (u64)func;
+    tasks[tid].regs       = top - sizeof(*tasks[tid].regs);
+    tasks[tid].regs->sp   = (u64)top;
+    tasks[tid].regs->elr  = (u64)func;
     tasks[tid].regs->spsr = 0x5;
-    tasks[tid].regs->x0 = (u64)data;
+    tasks[tid].regs->x0   = (u64)data;
 
     tasks[tid].exists = 1;
 }
