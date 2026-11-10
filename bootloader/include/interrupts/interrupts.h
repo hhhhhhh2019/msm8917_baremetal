@@ -40,7 +40,7 @@ struct registers {
     u64 spsr;
 };
 
-typedef void (*irq_handler)(u32 irq, struct registers*);
+typedef struct registers* (*irq_handler)(u32 irq, struct registers*);
 
 // implemented in src/interrupts/ivector.S
 void set_vbar(u64 addr);
@@ -51,7 +51,7 @@ static inline void set_vector_table(u64* addr) {
 }
 
 void int_sync_handler(u64 esr, u64 elr, u64 spsr, u64 far);
-void int_irq_handler(struct registers*);
+struct registers* int_irq_handler(struct registers*);
 void int_fiq_handler();
 void int_serror_handler();
 

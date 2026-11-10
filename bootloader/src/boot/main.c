@@ -1,26 +1,23 @@
 #include "boot/mmu.h"
 #include "devices/gic.h"
-#include "devices/gpio.h"
 #include "devices/qtimer.h"
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
 #include "log.h"
-
-void timer_handler(u32 irq, struct registers*) {
-    start_timer(10);
-    /* putc('t'); */
-    /* fb_flush(); */
-
-    tlmm_set_status(91, 0);
-
-    if (tlmm_get_mode(91) == 1) {
-        tlmm_set_mode(93, GPIO_LOW);
-    } else {
-        tlmm_set_mode(93, GPIO_HIGH);
-    }
-}
+#include "task.h"
 
 void hang();
+struct registers* timer_handler(u32 irq, struct registers* regs) {
+    putc('.');
+    start_timer(1);
+    return task_switch(regs);
+}
+
+void task2(void* data) {
+    while (1) {
+        putc('2');
+    }
+}
 
 void main() {
     // раскомментировать, если текст не выводится
@@ -30,32 +27,6 @@ void main() {
     fb_draw_at((void*)0x90001000ULL);
 
     puts("start\n");
-
-    u64 midr;
-    u64 revidr;
-    asm volatile("MRS %0, MIDR_EL1" : "=r"(midr));
-    asm volatile("MRS %0, REVIDR_EL1" : "=r"(revidr));
-    printf("midr: %x\n", midr);
-    printf("revidr: %x\n", revidr);
-
-    /* for (u32 level = 0; level < 4; level++) { */
-    /*     asm volatile("MSR CSSELR_EL1, %0" :: "r"(level)); */
-    /*     u32 ccsidr; */
-    /*     asm volatile("mrs %0, CCSIDR_EL1" : "=r"(ccsidr)); */
-    /*     printf("cache: %u: %lx\n", level, ccsidr); */
-    /* } */
-
-    /* hang(); */
-
-    /* u64 el; */
-    /* asm volatile("mrs %0, CurrentEL" : "=r"(el)); */
-    /* printf("CurrentEL: %lu\n", (el >> 2) & 3); */
-
-    /* u64 midr; */
-    /* asm volatile("mrs %0, MIDR_EL1" : "=r"(midr)); */
-    /* printf("MIDR: %lx\n", midr); */
-
-    /* hang(); */
 
     set_vector_table(&vector_table);
     gic_init();
@@ -74,20 +45,15 @@ void main() {
     puts("mmu finished\n");
 #endif
 
+    task_system_init();
+    task_create(task2, NULL);
+
     gic_unmask_interrupt(QTIMER_IRQ);
     set_irq_handler(QTIMER_IRQ, &timer_handler);
-
-    tlmm_cfg(93, GPIO_NO_PULL, GPIO_FUNC_GPIO, GPIO_2MA, GPIO_OUTPUT);
-    tlmm_set_mode(93, GPIO_LOW);
-
-    tlmm_cfg(91, GPIO_PULL_UP, GPIO_FUNC_GPIO, GPIO_2MA, GPIO_INPUT);
-    tlmm_int_cfg(91, true, GPIO_ACTIVE_LOW, GPIO_DETECT_DEDGE, true, 4);
 
     start_timer(1);
 
     while (1) {
-        asm volatile("wfe");
+        putc('1');
     }
-
-    hang();
 }

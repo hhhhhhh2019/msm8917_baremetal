@@ -25,7 +25,9 @@ _start:
     .word 0
 
 start:
-    ldr x0, =__stack_top
+    ldr x0, =task_stacks
+    ldr x1, =CONFIG_TASK_STACK_SIZE
+    add x0, x0, x1
     mov sp, x0
 
     ldr x0, =__bss_start

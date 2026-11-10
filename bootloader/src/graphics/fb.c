@@ -10,7 +10,8 @@ void fb_draw_at(void* address) {
 }
 
 void fb_pixel_set(u32 x, u32 y, color_t color) {
-    fb[y * fb_width + x] = color;
+    if (x < fb_width && y < fb_height)
+        fb[y * fb_width + x] = color;
 }
 
 color_t fb_pixel_get(u32 x, u32 y) {

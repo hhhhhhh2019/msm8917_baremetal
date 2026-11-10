@@ -11,25 +11,19 @@ void int_sync_handler(u64 esr, u64 elr, u64 spsr, u64 far) {
     fb_flush();
 }
 
-void int_irq_handler(struct registers* regs) {
+struct registers* int_irq_handler(struct registers* regs) {
     u32 iar = *GICC_IAR;
     u32 irq = iar & 0x3ff;
 
-    /* asm volatile("nop"); */
-    /* asm volatile("nop"); */
-    /* asm volatile("nop"); */
-    /* asm volatile("nop"); */
-    /* asm volatile("nop"); */
-
     if (irq_handlers[irq] != 0) {
-        /* asm volatile(".balign 64; nop" ::: "memory"); */
-        irq_handlers[irq](irq, regs);
+        regs = irq_handlers[irq](irq, regs);
     } else {
         printf("\nno handler for irq %d\n", irq);
         fb_flush();
     }
 
     *GICC_EOIR = iar;
+    return regs;
 }
 
 void int_fiq_handler() {

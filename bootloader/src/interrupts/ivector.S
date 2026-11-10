@@ -89,6 +89,7 @@ irq_handler:
 
     mov x0, sp
     bl int_irq_handler
+    mov sp, x0
 
     int_exit
 

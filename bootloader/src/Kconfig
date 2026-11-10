@@ -1,2 +1,10 @@
 source "./src/boot/Kconfig"
 source "./src/graphics/Kconfig"
+
+config TASKS_MAX_COUNT
+       int "maximum number of tasks"
+       default 20
+
+config TASK_STACK_SIZE
+       int "size of tasks stack"
+       default 16384
