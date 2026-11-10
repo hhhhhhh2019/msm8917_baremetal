@@ -41,6 +41,9 @@ void putc(char ch) {
             }
         }
     }
+
+
+    caret_y %= fb_height / char_height;
 }
 
 void puts(const char* s) {

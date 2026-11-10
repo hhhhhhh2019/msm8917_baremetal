@@ -1,7 +1,7 @@
 CROSS_COMPILE ?= aarch64-none-elf-
 
 CC := $(CROSS_COMPILE)gcc
-AS := $(CROSS_COMPILE)as
+AS := $(CROSS_COMPILE)gcc
 LD := $(CROSS_COMPILE)ld
 OBJCOPY := $(CROSS_COMPILE)objcopy
 
@@ -14,6 +14,7 @@ AWK := awk
 TR := rt
 
 CC_FLAGS += -MMD -MP -I./include
+AS_FLAGS += -MMD -MP
 LD_FLAGS +=
 
 KCONFIG_CONFIG ?= .config
@@ -21,6 +22,7 @@ KCONFIG_AUTOHEADER := $(build)/generated/config.h
 KCONFIG_DEPS       := $(build)/generated/include
 
 CC_FLAGS += -include $(KCONFIG_AUTOHEADER) -I $(KCONFIG_DEPS)
+AS_FLAGS += -x assembler-with-cpp -include $(KCONFIG_AUTOHEADER)
 
 menuconfig:
 	@menuconfig

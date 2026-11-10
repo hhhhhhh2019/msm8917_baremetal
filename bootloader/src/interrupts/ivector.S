@@ -13,6 +13,15 @@ get_vbar:
     mrs x0, VBAR_EL1
     ret
 
+    .global sync_handler
+    .global irq_handler
+    .global fiq_handler
+    .global serror_handler
+    .global unimplemented_sync_handler
+    .global unimplemented_irq_handler
+    .global unimplemented_fiq_handler
+    .global unimplemented_serror_handler
+
 .macro int_enter
     sub sp, sp, #16 * 17
     stp  x0,  x1, [sp, #16 * 0]
@@ -152,10 +161,10 @@ vector_table:
 
 .section .rodata
 unimplemented_sync:
-    .ascii "unimplemented sync exception"
+    .asciz "unimplemented sync exception"
 unimplemented_irq:
-    .ascii "unimplemented irq"
+    .asciz "unimplemented irq"
 unimplemented_fiq:
-    .ascii "unimplemented fiq"
+    .asciz "unimplemented fiq"
 unimplemented_serror:
-    .ascii "unimplemented serror exception"
+    .asciz "unimplemented serror exception"
