@@ -6,7 +6,6 @@
 #include "log.h"
 #include "task.h"
 
-void hang();
 struct registers* timer_handler(u32 irq, struct registers* regs) {
     putc('.');
     start_timer(1);

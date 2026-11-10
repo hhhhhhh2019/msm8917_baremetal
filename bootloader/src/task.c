@@ -1,5 +1,6 @@
 #include "task.h"
-#include <sys/types.h>
+#include "utils.h"
+#include "log.h"
 
 static task_t tasks[CONFIG_TASKS_MAX_COUNT];
 u8 task_stacks[CONFIG_TASKS_MAX_COUNT][CONFIG_TASK_STACK_SIZE]
@@ -26,8 +27,9 @@ void task_create(void (*func)(void*), void* data) {
     for (; tid < CONFIG_TASKS_MAX_COUNT && tasks[tid].exists; tid++);
 
     if (tid == CONFIG_TASKS_MAX_COUNT) {
-        // TODO: panic()
-        return;
+        // TODO: proper panic()
+        printf("failed to create new task\n");
+        hang();
     }
 
     void* top = (void*)task_stacks[tid] + CONFIG_TASK_STACK_SIZE;
