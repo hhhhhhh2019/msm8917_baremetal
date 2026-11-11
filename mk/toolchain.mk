@@ -10,10 +10,8 @@ MKBOOTIMG := mkbootimg
 GZIP := gzip
 SED := sed
 GREP := grep
-AWK := awk
-TR := rt
 
-CC_FLAGS += -MMD -MP -I./include
+CC_FLAGS += -MMD -MP -I./include -fanalyzer -fanalyzer-transitivity -Wall -Wextra
 AS_FLAGS += -MMD -MP
 LD_FLAGS +=
 

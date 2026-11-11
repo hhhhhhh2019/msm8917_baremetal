@@ -1,0 +1,3 @@
+menuconfig MENU
+    bool "menu support"
+    default y

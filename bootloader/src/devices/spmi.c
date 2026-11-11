@@ -1,5 +1,7 @@
 #include "devices/spmi.h"
 
+//TODO: есть вероятность, что оно не работает
+
 static i16 channels[1 << 12]; // 8 + 4 бит
 
 void pmic_arb_init() {

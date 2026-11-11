@@ -14,6 +14,7 @@ void putc(char ch) {
     switch (ch) {
     case '\n':
         caret_y++;
+        [[fallthrough]];
     case '\r':
         caret_x = 0;
         break;

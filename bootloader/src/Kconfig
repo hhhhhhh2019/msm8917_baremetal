@@ -1,5 +1,6 @@
 source "./src/boot/Kconfig"
 source "./src/graphics/Kconfig"
+source "./src/app/Kconfig"
 
 config TASKS_MAX_COUNT
        int "maximum number of tasks"

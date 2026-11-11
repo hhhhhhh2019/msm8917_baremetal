@@ -11,6 +11,7 @@ typedef struct {
 void task_system_init();
 
 void task_create(void (*func)(void*), void* data);
+void task_exit();
 struct registers* task_switch(struct registers*);
 
 #endif

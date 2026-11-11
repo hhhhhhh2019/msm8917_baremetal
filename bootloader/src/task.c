@@ -22,6 +22,12 @@ struct registers* task_switch(struct registers* regs) {
     return tasks[curr_task].regs;
 }
 
+void task_exit() {
+    tasks[curr_task].exists = 0;
+    while (1)
+        asm volatile("wfi");
+}
+
 void task_create(void (*func)(void*), void* data) {
     size_t tid = 0;
     for (; tid < CONFIG_TASKS_MAX_COUNT && tasks[tid].exists; tid++)
@@ -40,6 +46,7 @@ void task_create(void (*func)(void*), void* data) {
     tasks[tid].regs->elr  = (u64)func;
     tasks[tid].regs->spsr = 0x5;
     tasks[tid].regs->x0   = (u64)data;
+    tasks[tid].regs->x30  = (u64)task_exit;
 
     tasks[tid].exists = 1;
 }

@@ -7,16 +7,12 @@
 #include "task.h"
 #include "utils.h"
 
-struct registers* timer_handler(u32 irq, struct registers* regs) {
-    putc('.');
-    start_timer(1);
-    return task_switch(regs);
-}
+extern void (*__init_array_start[])(void);
+extern void (*__init_array_end[])(void);
 
-void task2(void* data) {
-    while (1) {
-        putc('2');
-    }
+struct registers* timer_handler(u32, struct registers* regs) {
+    start_timer(100);
+    return task_switch(regs);
 }
 
 void main() {
@@ -46,12 +42,15 @@ void main() {
 #endif
 
     task_system_init();
-    task_create(task2, NULL);
+
+    for (void (**foo)(void) = __init_array_start; foo < __init_array_end; foo++) {
+        (*foo)();
+    }
 
     gic_unmask_interrupt(QTIMER_IRQ);
     set_irq_handler(QTIMER_IRQ, &timer_handler);
 
-    start_timer(1);
+    start_timer(100);
 
     hang();
 }
