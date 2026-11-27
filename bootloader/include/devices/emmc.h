@@ -68,4 +68,8 @@
 #define EMMC_HC_DDR_CONFIG_OLD ((volatile u32*)(EMMC_HC_BASE + 0x1B8))
 #define EMMC_HC_DDR_CONFIG     ((volatile u32*)(EMMC_HC_BASE + 0x1BC))
 
+int emmc_init();
+int sd_cmd(u32 cmd, u32 arg, u32 mode, u32* resp);
+int sd_read(u32 lba, u32 count, u32* buf);
+
 #endif // _EMMC_H
