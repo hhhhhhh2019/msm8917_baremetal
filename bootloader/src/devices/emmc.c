@@ -24,6 +24,12 @@ static void sd_reset_lines(void) {
         ;
 }
 
+static void sd_abort(void) {
+    sd_reset_lines();
+    sd_cmd(0x0CDB, 0, 0, NULL);
+    sd_reset_lines();
+}
+
 int emmc_init() {
     *EMMC_HC_SOFTWARE_RESET = 0x01;
     for (int i = 0; (*EMMC_HC_SOFTWARE_RESET & 1) && i < 1000; i++)
@@ -78,6 +84,7 @@ int emmc_init() {
 
     u32 r;
     sd_cmd(0x0000, 0, 0, NULL);
+    delay_us(2000);
     for (int i = 0; i < 100; i++) {
         if (!sd_cmd(0x0102, 0x40FF8080, 0, &r) && (r & 0x80000000))
             break;
@@ -88,6 +95,12 @@ int emmc_init() {
     sd_cmd(0x071B, 1 << 16, 0, NULL);
     sd_cmd(0x061B, 0x03B70200, 0, NULL);
     *EMMC_HC_HOST_CONTROL |= 0x20;
+
+    u32 d = *EMMC_HC_DLL_CONFIG;
+    d |= (1u << 30);
+    *EMMC_HC_DLL_CONFIG = d;
+    d |= (1u << 29);
+    *EMMC_HC_DLL_CONFIG = d;
 
     return 0;
 }
@@ -116,7 +129,7 @@ int sd_cmd(u32 cmd, u32 arg, u32 mode, u32* resp) {
         }
     }
     if (r) {
-        printf("cmd err %d int=%x\n", r, s);
+        printf("cmd err %d int=%x (cmd=%04x, arg=%x)\n", r, s, cmd, arg);
         sd_reset_lines();
         return r;
     }
@@ -127,23 +140,36 @@ int sd_cmd(u32 cmd, u32 arg, u32 mode, u32* resp) {
 }
 
 int sd_read(u32 lba, u32 count, u32* buf) {
-    *EMMC_HC_BLOCK_SIZE  = 512;
-    *EMMC_HC_BLOCK_COUNT = count;
-    if (sd_cmd(0x113A, lba, 0x10, NULL))
-        return -1;
     u32 s;
-    if (wait_int(0x20, &s)) {
-        printf("data err int=%x\n", s);
-        sd_reset_lines();
-        return -2;
+
+    while (count > 0) {
+        u32 n = count > 65535 ? 65535 : count;
+
+        *EMMC_HC_BLOCK_SIZE  = 512;
+        *EMMC_HC_BLOCK_COUNT = count;
+        if (sd_cmd(0x123A, lba, 0x36, NULL))
+            return -1;
+
+        for (u32 b = 0; b < n; b++) {
+            if (wait_int(0x20, &s)) {
+                printf("data err int=%x\n", s);
+                sd_abort();
+                return -2;
+            }
+            *EMMC_HC_INT_STATUS = 0x20;
+
+            for (u32 i = 0; i < 128; i++)
+                *buf++ = *EMMC_HC_BUFFER;
+        }
+
+        if (wait_int(0x2, &s)) {
+            printf("xfer err int=%x\n", s);
+            sd_abort();
+            return -3;
+        }
+        *EMMC_HC_INT_STATUS = -1;
+        lba += n;
+        count -= n;
     }
-    for (u32 i = 0; i < count * 128; i++)
-        buf[i] = *EMMC_HC_BUFFER;
-    if (wait_int(0x2, &s)) {
-        printf("xfer err int=%x\n", s);
-        sd_reset_lines();
-        return -3;
-    }
-    *EMMC_HC_INT_STATUS = -1;
     return 0;
 }

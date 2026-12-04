@@ -1,3 +1,5 @@
-menuconfig MENU
-    bool "menu support"
-    default y
+if FRAMEBUFFER
+    menuconfig MENU
+        bool "menu support"
+        default y
+endif

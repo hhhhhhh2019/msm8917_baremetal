@@ -16,7 +16,7 @@ struct registers* timer_handler(u32, struct registers* regs) {
     return task_switch(regs);
 }
 
-u8 buf[512];
+u8 buf[512*2];
 
 void main() {
     // раскомментировать, если текст не выводится
@@ -59,9 +59,10 @@ void main() {
     if (emmc_init())
         hang();
 
-    sd_read(1, 1, (u32*)buf);
+    sd_read(1, 2, (u32*)buf);
 
     for (u32 i = 0; i < sizeof(buf); i += 16) {
+        printf("%04x: ", i);
         printf("%02x ", buf[i + 0]);
         printf("%02x ", buf[i + 1]);
         printf("%02x ", buf[i + 2]);
