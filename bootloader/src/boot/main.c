@@ -2,6 +2,7 @@
 #include "devices/emmc.h"
 #include "devices/gic.h"
 #include "devices/qtimer.h"
+#include "disk/gpt.h"
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
 #include "log.h"
@@ -15,8 +16,6 @@ struct registers* timer_handler(u32, struct registers* regs) {
     start_timer(100);
     return task_switch(regs);
 }
-
-u8 buf[512*2];
 
 void main() {
     // раскомментировать, если текст не выводится
@@ -59,27 +58,17 @@ void main() {
     if (emmc_init())
         hang();
 
-    sd_read(1, 2, (u32*)buf);
+    struct GPT* gpt = read_gpt(1);
+    if (gpt == NULL)
+        hang();
 
-    for (u32 i = 0; i < sizeof(buf); i += 16) {
-        printf("%04x: ", i);
-        printf("%02x ", buf[i + 0]);
-        printf("%02x ", buf[i + 1]);
-        printf("%02x ", buf[i + 2]);
-        printf("%02x ", buf[i + 3]);
-        printf("%02x ", buf[i + 4]);
-        printf("%02x ", buf[i + 5]);
-        printf("%02x ", buf[i + 6]);
-        printf("%02x ", buf[i + 7]);
-        printf("%02x ", buf[i + 8]);
-        printf("%02x ", buf[i + 9]);
-        printf("%02x ", buf[i + 10]);
-        printf("%02x ", buf[i + 11]);
-        printf("%02x ", buf[i + 12]);
-        printf("%02x ", buf[i + 13]);
-        printf("%02x ", buf[i + 14]);
-        printf("%02x\n", buf[i + 15]);
-    }
+    printf("crc_specified: %x\n", gpt->crc_specified);
+    printf("current_lba: %ld\n", gpt->current_lba);
+    printf("backup_lba: %ld\n", gpt->backup_lba);
+    printf("table_lba: %ld\n", gpt->table_lba);
+    printf("entry_count: %d\n", gpt->entry_count);
+    printf("entry_size: %d\n", gpt->entry_size);
+    printf("entry_crc_specified: %x\n", gpt->entry_crc_specified);
 
     hang();
 }
