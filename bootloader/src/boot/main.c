@@ -55,8 +55,14 @@ void main() {
 
     /* start_timer(100); */
 
-    if (emmc_init())
-        hang();
+    for (u32 i = 0; i < 8; i++) {
+        if (emmc_init() == 0)
+            goto emmc_ready;
+    }
+
+    hang();
+
+ emmc_ready:
 
     struct GPT* gpt = read_gpt(1);
     if (gpt == NULL)
