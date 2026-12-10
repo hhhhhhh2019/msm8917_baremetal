@@ -1,6 +1,15 @@
 #ifndef DISK_H_
 #define DISK_H_
 
+struct GPT_entry {
+    u8 type_guid[16];
+    u8 guid[16];
+    u64 first_lba;
+    u64 last_lba;
+    u64 flags;
+    char name[];
+};
+
 struct GPT {
     u32 crc_specified;
     u32 crc_calculated;
@@ -12,14 +21,9 @@ struct GPT {
     u32 entry_crc_specified;
     u32 entry_crc_calculated;
 
-    struct {
-        u8 type_guid[16];
-        u8 guid[16];
-        u64 first_lba;
-        u64 last_lba;
-        u64 flags;
-        char name[];
-    } entries[];
+    u64 real_entry_size;
+
+    struct GPT_entry entries[];
 };
 
 struct GPT* read_gpt(u64 lba);
