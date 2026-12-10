@@ -8,6 +8,18 @@ size_t strlen(const char* s) {
     return result;
 }
 
+size_t strlen_utf16(const u16* s) {
+    size_t len = 0;
+    while (*s) {
+        u16 c = *s++;
+        if (c >= 0xD800 && c <= 0xDBFF && (*s >= 0xDC00 && *s <= 0xDFFF)) {
+            s++;
+        }
+        len++;
+    }
+    return len;
+}
+
 bool is_digit(char ch) {
     return '0' <= ch && ch <= '9';
 }

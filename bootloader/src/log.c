@@ -59,6 +59,11 @@ void putsn(const char* s, size_t n) {
         putc(*s++);
 }
 
+void putsn_utf16(const u16* s, size_t n) {
+    for (; n > 0; n--)
+        putc(*s++);
+}
+
 size_t numlen(u64 num, u32 base) {
     size_t result = 0;
 
@@ -224,25 +229,48 @@ void printf(const char* fmt, ...) {
                 }
                 break;
             }
+        case 'S':
+            flags |= FLAG_LONG;
         case 's':
             {
-                const char* s = va_arg(args, const char*);
-                size_t len    = strlen(s);
+                if (flags & FLAG_LONG) {
+                    const u16* s = va_arg(args, const u16*);
+                    size_t len   = strlen_utf16(s);
 
-                if (flags & FLAG_PRECISION) {
-                    len = (len < precision) ? len : precision;
-                }
+                    if (flags & FLAG_PRECISION) {
+                        len = (len < precision) ? len : precision;
+                    }
 
-                if (!(flags & FLAG_LEFT)) {
-                    for (size_t i = len; i < width; i++)
-                        putc(' ');
-                }
+                    if (!(flags & FLAG_LEFT)) {
+                        for (size_t i = len; i < width; i++)
+                            putc(' ');
+                    }
 
-                putsn(s, len);
+                    putsn_utf16(s, len);
 
-                if (flags & FLAG_LEFT) {
-                    for (size_t i = len; i < width; i++)
-                        putc(' ');
+                    if (flags & FLAG_LEFT) {
+                        for (size_t i = len; i < width; i++)
+                            putc(' ');
+                    }
+                } else {
+                    const char* s = va_arg(args, const char*);
+                    size_t len    = strlen(s);
+
+                    if (flags & FLAG_PRECISION) {
+                        len = (len < precision) ? len : precision;
+                    }
+
+                    if (!(flags & FLAG_LEFT)) {
+                        for (size_t i = len; i < width; i++)
+                            putc(' ');
+                    }
+
+                    putsn(s, len);
+
+                    if (flags & FLAG_LEFT) {
+                        for (size_t i = len; i < width; i++)
+                            putc(' ');
+                    }
                 }
 
                 break;

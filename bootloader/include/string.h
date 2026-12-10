@@ -2,6 +2,7 @@
 #define STRING_H_
 
 size_t strlen(const char*);
+size_t strlen_utf16(const u16*);
 
 bool is_digit(char);
 
