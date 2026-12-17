@@ -7,7 +7,7 @@ struct GPT_entry {
     u64 first_lba;
     u64 last_lba;
     u64 flags;
-    char name[];
+    u16 name[];
 };
 
 struct GPT {
@@ -26,6 +26,8 @@ struct GPT {
     struct GPT_entry entries[];
 };
 
+#define GPT_ENTRY(gpt, id) \
+    ((struct GPT_entry*)(((void*)(gpt)->entries) + (gpt)->real_entry_size * (id)))
 struct GPT* read_gpt(u64 lba);
 
 #endif // DISK_H_

@@ -57,11 +57,11 @@ struct GPT* read_gpt(u64 lba) {
         entry->flags = *(u64*)(buf + offset + 48);
         memcpy(entry->name, buf + offset + 56, gpt->entry_size - 56);
 
-        for (u32 j = 0; j < 16; j++) {
-            printf("%02x", entry->type_guid[j]);
-        }
+        /* for (u32 j = 0; j < 16; j++) { */
+        /*     printf("%02x", entry->type_guid[j]); */
+        /* } */
 
-        printf(" %S\n", entry->name);
+        /* printf(" %S\n", entry->name); */
     }
 
     return gpt;

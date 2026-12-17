@@ -8,6 +8,7 @@
 #include "log.h"
 #include "task.h"
 #include "utils.h"
+#include <string.h>
 
 extern void (*__init_array_start[])(void);
 extern void (*__init_array_end[])(void);
@@ -55,7 +56,7 @@ void main() {
 
     /* start_timer(100); */
 
-    for (u32 i = 0; i < 8; i++) {
+    for (u32 i = 0; i < 16; i++) {
         if (emmc_init() == 0)
             goto emmc_ready;
     }
@@ -68,13 +69,69 @@ void main() {
     if (gpt == NULL)
         hang();
 
-    printf("crc_specified: %x\n", gpt->crc_specified);
-    printf("current_lba: %ld\n", gpt->current_lba);
-    printf("backup_lba: %ld\n", gpt->backup_lba);
-    printf("table_lba: %ld\n", gpt->table_lba);
-    printf("entry_count: %d\n", gpt->entry_count);
-    printf("entry_size: %d\n", gpt->entry_size);
-    printf("entry_crc_specified: %x\n", gpt->entry_crc_specified);
+    u32 userdata_id = -1;
+
+    for (u32 i = 0; i < gpt->entry_count; i++) {
+        struct GPT_entry* entry = GPT_ENTRY(gpt, i);
+
+        if (strcmp_utf16(entry->name, u"userdata") == 0) {
+            userdata_id = i;
+            break;
+        }
+    }
+
+    if (userdata_id == -1) {
+        printf("The userdata partition was not found.\n");
+        hang();
+    }
+
+    u32 userdata_lba = GPT_ENTRY(gpt, userdata_id)->first_lba + 0x800 + 2;
+
+    printf("userdata: %u\n", userdata_id);
+
+    u8 buf[512];
+
+    if (sd_read(userdata_lba, 1, (u32*)buf)) {
+        printf("failed to read gpt header\n");
+        hang();
+    }
+
+    for (u32 i = 0; i < 512; i += 16) {
+        printf("%04x:", i);
+        printf(" %02x", buf[i + 0]);
+        printf(" %02x", buf[i + 1]);
+        printf(" %02x", buf[i + 2]);
+        printf(" %02x", buf[i + 3]);
+        printf(" %02x", buf[i + 4]);
+        printf(" %02x", buf[i + 5]);
+        printf(" %02x", buf[i + 6]);
+        printf(" %02x", buf[i + 7]);
+        printf(" %02x", buf[i + 8]);
+        printf(" %02x", buf[i + 9]);
+        printf(" %02x", buf[i + 10]);
+        printf(" %02x", buf[i + 11]);
+        printf(" %02x", buf[i + 12]);
+        printf(" %02x", buf[i + 13]);
+        printf(" %02x", buf[i + 14]);
+        printf(" %02x\n", buf[i + 15]);
+    }
+
+    gpt = read_gpt(userdata_lba);
+
+    if (gpt == NULL) {
+        printf("Failed to read userdata GPT table\n");
+        hang();
+    }
+
+    printf("%d\n", gpt->entry_count);
+
+    /* printf("crc_specified: %x\n", gpt->crc_specified); */
+    /* printf("current_lba: %ld\n", gpt->current_lba); */
+    /* printf("backup_lba: %ld\n", gpt->backup_lba); */
+    /* printf("table_lba: %ld\n", gpt->table_lba); */
+    /* printf("entry_count: %d\n", gpt->entry_count); */
+    /* printf("entry_size: %d\n", gpt->entry_size); */
+    /* printf("entry_crc_specified: %x\n", gpt->entry_crc_specified); */
 
     hang();
 }
