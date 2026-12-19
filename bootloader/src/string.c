@@ -20,7 +20,7 @@ size_t strlen_utf16(const u16* s) {
     return len;
 }
 
-int strcmp(const char *s1, const char *s2) {
+int strcmp(const char* s1, const char* s2) {
     while (1) {
         int v = *s1 - *s2;
         if (v != 0)
@@ -32,7 +32,7 @@ int strcmp(const char *s1, const char *s2) {
     }
 }
 
-int strcmp_utf16(const u16 *s1, const u16 *s2) {
+int strcmp_utf16(const u16* s1, const u16* s2) {
     while (1) {
         int v = *s1 - *s2;
         if (v != 0)
@@ -86,4 +86,25 @@ i64 atol(const char* s, const char** end_ptr) {
     }
 
     return result * sign;
+}
+
+void* memcpy(void* dest, void* src, size_t n) {
+    for (size_t i = 0; i < n; i++)
+        ((u8*)dest)[i] = ((u8*)src)[i];
+    return dest;
+}
+
+void* memset(void* a, int c, size_t n) {
+    for (size_t i = 0; i < n; i++)
+        ((u8*)a)[i] = c;
+    return a;
+}
+
+int memcmp(void* s1, void* s2, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        u8 k = ((u8*)s1)[i] - ((u8*)s2)[i];
+        if (k != 0)
+            return k;
+    }
+    return 0;
 }

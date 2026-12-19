@@ -1,7 +1,7 @@
 #include "disk/gpt.h"
 #include "devices/emmc.h"
 #include "log.h"
-#include "utils.h"
+#include "string.h"
 
 static u8 gpt_buf[512 * 32];
 static struct GPT* gpt = NULL;
@@ -47,14 +47,15 @@ struct GPT* read_gpt(u64 lba) {
             sd_read(gpt->table_lba + i / entries_per_buf, 1, (u32*)buf);
         }
 
-        struct GPT_entry* entry = ((void*)gpt->entries) + gpt->real_entry_size * i;
+        struct GPT_entry* entry =
+            ((void*)gpt->entries) + gpt->real_entry_size * i;
         u64 offset = gpt->entry_size * (i % entries_per_buf);
 
         memcpy(entry->type_guid, buf + offset + 0, 16);
         memcpy(entry->guid, buf + offset + 16, 16);
         entry->first_lba = *(u64*)(buf + offset + 32);
-        entry->last_lba = *(u64*)(buf + offset + 40);
-        entry->flags = *(u64*)(buf + offset + 48);
+        entry->last_lba  = *(u64*)(buf + offset + 40);
+        entry->flags     = *(u64*)(buf + offset + 48);
         memcpy(entry->name, buf + offset + 56, gpt->entry_size - 56);
 
         /* for (u32 j = 0; j < 16; j++) { */

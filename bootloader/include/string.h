@@ -3,8 +3,12 @@
 
 size_t strlen(const char*);
 size_t strlen_utf16(const u16*);
-int strcmp(const char *s1, const char *s2);
-int strcmp_utf16(const u16 *s1, const u16 *s2);
+int strcmp(const char* s1, const char* s2);
+int strcmp_utf16(const u16* s1, const u16* s2);
+
+void* memcpy(void* dest, void* src, size_t n);
+void* memset(void* a, int c, size_t n);
+int memcmp(void* s1, void* s2, size_t n);
 
 bool is_digit(char);
 
