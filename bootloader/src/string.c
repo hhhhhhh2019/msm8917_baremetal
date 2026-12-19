@@ -8,6 +8,13 @@ size_t strlen(const char* s) {
     return result;
 }
 
+size_t strnlen(const char* s, size_t n) {
+    size_t result = 0;
+    for (; *s++ && n > 0; n--)
+        result++;
+    return result;
+}
+
 size_t strlen_utf16(const u16* s) {
     size_t len = 0;
     while (*s) {
@@ -44,11 +51,24 @@ int strcmp_utf16(const u16* s1, const u16* s2) {
     }
 }
 
+char* strchr(const char* s, int c) {
+    return memchr((void*)s, c, strlen(s) + 1);
+}
+
+char* strrchr(const char* s, int c) {
+    for (size_t i = strlen(s) - 1; i >= 0; i--) {
+        if (s[i] == c) {
+            return s + i;
+        }
+    }
+    return NULL;
+}
+
 bool is_digit(char ch) {
     return '0' <= ch && ch <= '9';
 }
 
-i32 atoi(const char* s, const char** end_ptr) {
+i32 atoi_end(const char* s, const char** end_ptr) {
     i32 result = 0;
     i32 sign   = 1;
 
@@ -68,7 +88,7 @@ i32 atoi(const char* s, const char** end_ptr) {
     return result * sign;
 }
 
-i64 atol(const char* s, const char** end_ptr) {
+i64 atol_end(const char* s, const char** end_ptr) {
     i64 result = 0;
     i64 sign   = 1;
 
@@ -94,6 +114,12 @@ void* memcpy(void* dest, void* src, size_t n) {
     return dest;
 }
 
+void* memmove(void* dest, void* src, size_t n) {
+    for (size_t i = 0; i < n; i++)
+        ((u8*)dest)[i] = ((u8*)src)[i];
+    return dest;
+}
+
 void* memset(void* a, int c, size_t n) {
     for (size_t i = 0; i < n; i++)
         ((u8*)a)[i] = c;
@@ -107,4 +133,13 @@ int memcmp(void* s1, void* s2, size_t n) {
             return k;
     }
     return 0;
+}
+
+void* memchr(void* s, int c, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (*(u8*)s == (u8)c)
+            return s;
+        s++;
+    }
+    return NULL;
 }

@@ -151,7 +151,7 @@ void printf(const char* fmt, ...) {
         // width
         u32 width = 0U;
         if (is_digit(*fmt)) {
-            width = atoi(fmt, &fmt);
+            width = atoi_end(fmt, &fmt);
         } else if (*fmt == '*') {
             const i32 w = va_arg(args, i32);
             if (w < 0) {
@@ -169,7 +169,7 @@ void printf(const char* fmt, ...) {
             flags |= FLAG_PRECISION;
             fmt++;
             if (is_digit(*fmt)) {
-                precision = atoi(fmt, &fmt);
+                precision = atoi_end(fmt, &fmt);
             } else if (*fmt == '*') {
                 const int prec = (i32)va_arg(args, i32);
                 precision      = prec > 0 ? (unsigned int)prec : 0U;
