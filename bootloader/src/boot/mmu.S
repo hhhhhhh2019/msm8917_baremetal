@@ -52,7 +52,7 @@ tt:                                         // L1, по 1 ГБ
     .quad 0x00000000 | 0x401 | (3 << 53)      // 0..1GB: Device, XN
     .quad 0
     .quad tt_ram + 3                          // 0x80000000..0xBFFFFFFF -> L2
-    .quad 0
+    .quad 0xc0000000 | 0x705
     .space 4096 - 32
 
     .balign 4096

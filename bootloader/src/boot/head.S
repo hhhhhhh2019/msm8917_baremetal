@@ -25,6 +25,8 @@ _start:
     .word 0
 
 start:
+    mov x19, x0
+
     ldr x0, =task_stacks
     ldr x1, =CONFIG_TASK_STACK_SIZE
     add x0, x0, x1
@@ -41,6 +43,9 @@ bss_clear:
     b bss_clear
 
 run_main:
+    ldr x1, =dtb_address
+    str x19, [x1]
+
     bl main
 
     .global hang

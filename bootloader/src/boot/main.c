@@ -7,9 +7,10 @@
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
 #include "log.h"
+#include "string.h"
 #include "task.h"
+#include "tinf.h"
 #include "utils.h"
-#include <string.h>
 
 extern void (*__init_array_start[])(void);
 extern void (*__init_array_end[])(void);
@@ -18,6 +19,12 @@ struct registers* timer_handler(u32, struct registers* regs) {
     start_timer(100);
     return task_switch(regs);
 }
+
+static u8* initrd_image = (u8*)0xc0000000ULL;
+static u8* tmp          = (u8*)0xc0000000ULL;
+static u8* kernel_image = (u8*)0xc4000000ULL;
+static u32 kernel_len;
+u64 dtb_address;
 
 void main() {
     fb_draw_at((void*)0x90001000ULL);
@@ -85,16 +92,69 @@ emmc_ready:
 
     u32 userdata_lba = GPT_ENTRY(gpt, userdata_id)->first_lba;
 
-    ext2_mount(userdata_lba + 0x800);
+    if (ext2_mount(userdata_lba + 0x800)) {
+        printf("failed to mount boot partition\n");
+        hang();
+    }
     struct inode root;
     ext2_lookup("/", &root);
-    struct inode f;
-    if (!ext2_lookup("/extlinux/extlinux.conf", &f)) {
-        static char cfg[8192] __attribute__((aligned(4)));
-        int n  = ext2_read_file(&f, cfg, sizeof(cfg) - 1);
-        cfg[n] = 0;
-        puts(cfg); // конфиг загрузки
+    ext2_ls(&root);
+
+    char* kernel = "/vmlinuz";
+    char* initrd = "/initramfs";
+    char* dtb    = "/";
+
+    int n;
+
+    // TODO: parsing extlinux.conf
+    struct inode config;
+    if (ext2_lookup("/extlinux/extlinux.conf", &config)) {
+        printf("failed to read bootloader configuration!\n");
+        hang();
     }
 
+    static char cfg[8192] __attribute__((aligned(4)));
+    n      = ext2_read_file(&config, cfg, sizeof(cfg) - 1);
+    cfg[n] = 0;
+    puts(cfg);
+
+    struct inode file;
+    if (ext2_lookup(kernel, &file)) {
+        printf("%s not found\n", kernel);
+        hang();
+    }
+
+    n = ext2_read_file(&file, tmp, kernel_image - tmp);
+    if (n == -1) {
+        printf("failed to read %s\n", kernel);
+        hang();
+    }
+
+    if (tmp[0] == 0x1f && tmp[1] == 0x8b) { // gzip
+        kernel_len = 0x8000000;             // 128 Mib
+        int status = tinf_gzip_uncompress(kernel_image, &kernel_len, tmp, n);
+        printf("gzip status: %d\n", status);
+    } else {
+        memcpy(kernel_image, tmp, n);
+        kernel_len = n;
+    }
+
+    if (le32(kernel_image + 8 * 7) != 0x644d5241) {
+        printf("EFI image is not supported\n");
+        hang();
+    }
+
+    if (ext2_lookup(initrd, &file)) {
+        printf("%s not found\n", initrd);
+        hang();
+    }
+
+    n = ext2_read_file(&file, initrd_image, kernel_image - initrd_image);
+    if (n == -1) {
+        printf("failed to read %s\n", initrd);
+        hang();
+    }
+
+    printf("dtb address: %X\n", dtb_address);
     hang();
 }
