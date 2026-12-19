@@ -115,8 +115,20 @@ void* memcpy(void* dest, void* src, size_t n) {
 }
 
 void* memmove(void* dest, void* src, size_t n) {
-    for (size_t i = 0; i < n; i++)
-        ((u8*)dest)[i] = ((u8*)src)[i];
+    u8* d       = (u8*)dest;
+    const u8* s = (const u8*)src;
+
+    if (d == s || n == 0)
+        return dest;
+
+    if (d < s) {
+        for (size_t i = 0; i < n; i++)
+            d[i] = s[i];
+    } else {
+        for (size_t i = n; i > 0; i--)
+            d[i - 1] = s[i - 1];
+    }
+
     return dest;
 }
 

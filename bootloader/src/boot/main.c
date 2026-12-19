@@ -6,11 +6,20 @@
 #include "disk/gpt.h"
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
+#include "libfdt.h"
 #include "log.h"
 #include "string.h"
 #include "task.h"
 #include "tinf.h"
 #include "utils.h"
+
+static int chk(const char* what, int r) {
+    if (r < 0) {
+        printf("%s: %s\n", what, fdt_strerror(r));
+        hang();
+    }
+    return r;
+}
 
 extern void (*__init_array_start[])(void);
 extern void (*__init_array_end[])(void);
@@ -21,10 +30,46 @@ struct registers* timer_handler(u32, struct registers* regs) {
 }
 
 static u8* initrd_image = (u8*)0xc0000000ULL;
+static u32 initrd_len;
 static u8* tmp          = (u8*)0xc0000000ULL;
 static u8* kernel_image = (u8*)0xc4000000ULL;
 static u32 kernel_len;
-u64 dtb_address;
+static u8* dtb_image = (u8*)0xc8000000ULL;
+static u64 dtb_size  = 0x4000000ULL;
+u64 aboot_dtb_address;
+
+void start_linux(u64 kernel_address, u64 dtb_address);
+
+void patch_dtb(u64 src, u64 initrd_pa, u64 initrd_len, const char* cmdline) {
+    int r = fdt_check_header((void*)src);
+    if (r) {
+        printf("bad dtb @%X: %s\n", src, fdt_strerror(r));
+        hang();
+    }
+
+    printf("dtb @%X totalsize=%u\n", src, fdt_totalsize((void*)src));
+
+    chk("open_into", fdt_open_into((void*)src, dtb_image, dtb_size));
+
+    int chosen = fdt_path_offset(dtb_image, "/chosen");
+    if (chosen < 0)
+        chosen = chk("add chosen", fdt_add_subnode(dtb_image, 0, "chosen"));
+
+    chk("initrd-start",
+        fdt_setprop_u64(dtb_image, chosen, "linux,initrd-start", initrd_pa));
+    chk("initrd-end", fdt_setprop_u64(dtb_image, chosen, "linux,initrd-end",
+                                      initrd_pa + initrd_len));
+    chk("bootargs", fdt_setprop_string(dtb_image, chosen, "bootargs", cmdline));
+
+    int fb =
+        chk("find fb",
+            fdt_node_offset_by_compatible(dtb_image, -1, "simple-framebuffer"));
+    chk("fb status", fdt_setprop_string(dtb_image, fb, "status", "okay"));
+
+    chk("pack", fdt_pack(dtb_image));
+    printf("patched: totalsize=%u initrd=%x+%x\n", fdt_totalsize(dtb_image),
+           (u32)initrd_pa, (u32)initrd_len);
+}
 
 void main() {
     fb_draw_at((void*)0x90001000ULL);
@@ -107,16 +152,16 @@ emmc_ready:
     int n;
 
     // TODO: parsing extlinux.conf
-    struct inode config;
-    if (ext2_lookup("/extlinux/extlinux.conf", &config)) {
-        printf("failed to read bootloader configuration!\n");
-        hang();
-    }
+    /* struct inode config; */
+    /* if (ext2_lookup("/extlinux/extlinux.conf", &config)) { */
+    /*     printf("failed to read bootloader configuration!\n"); */
+    /*     hang(); */
+    /* } */
 
-    static char cfg[8192] __attribute__((aligned(4)));
-    n      = ext2_read_file(&config, cfg, sizeof(cfg) - 1);
-    cfg[n] = 0;
-    puts(cfg);
+    /* static char cfg[8192] __attribute__((aligned(4))); */
+    /* n      = ext2_read_file(&config, cfg, sizeof(cfg) - 1); */
+    /* cfg[n] = 0; */
+    /* puts(cfg); */
 
     struct inode file;
     if (ext2_lookup(kernel, &file)) {
@@ -124,6 +169,7 @@ emmc_ready:
         hang();
     }
 
+    printf("reading %s\n", kernel);
     n = ext2_read_file(&file, tmp, kernel_image - tmp);
     if (n == -1) {
         printf("failed to read %s\n", kernel);
@@ -149,12 +195,21 @@ emmc_ready:
         hang();
     }
 
+    printf("reading %s\n", initrd);
     n = ext2_read_file(&file, initrd_image, kernel_image - initrd_image);
     if (n == -1) {
         printf("failed to read %s\n", initrd);
         hang();
     }
 
-    printf("dtb address: %X\n", dtb_address);
-    hang();
+    patch_dtb(aboot_dtb_address, (u64)initrd_image, initrd_len,
+              "pmos_boot_uuid=b1947f58-a45f-4fbe-b8ac-e293a3249345 "
+              "pmos_root_uuid=d42cc0b4-6ae2-4af8-992f-73f32e797e0e "
+              "pmos_rootfsopts=defaults loglevel=7 "
+              "ignore_loglevel printk.time=1 debug panic=5 clk_ignore_unused "
+              "pd_ignore_unused");
+
+    printf("starting linux\n");
+
+    start_linux((u64)kernel_image, (u64)dtb_image);
 }
