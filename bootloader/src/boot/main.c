@@ -2,6 +2,7 @@
 #include "devices/emmc.h"
 #include "devices/gic.h"
 #include "devices/qtimer.h"
+#include "disk/ext2.h"
 #include "disk/gpt.h"
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
@@ -19,10 +20,6 @@ struct registers* timer_handler(u32, struct registers* regs) {
 }
 
 void main() {
-    // раскомментировать, если текст не выводится
-    // TODO: починить bss либо поянть, почему caret сам не обнуляется
-    /* caret_move(0, 0); */
-
     fb_draw_at((void*)0x90001000ULL);
 
     puts("start\n");
@@ -46,7 +43,8 @@ void main() {
 
     task_system_init();
 
-    /* for (void (**foo)(void) = __init_array_start; foo < __init_array_end; foo++) { */
+    /* for (void (**foo)(void) = __init_array_start; foo < __init_array_end;
+     * foo++) { */
     /*     if ((*foo)()) */
     /*         hang(); */
     /* } */
@@ -63,7 +61,7 @@ void main() {
 
     hang();
 
- emmc_ready:
+emmc_ready:
 
     struct GPT* gpt = read_gpt(1);
     if (gpt == NULL)
@@ -85,53 +83,18 @@ void main() {
         hang();
     }
 
-    u32 userdata_lba = GPT_ENTRY(gpt, userdata_id)->first_lba + 0x800 + 2;
+    u32 userdata_lba = GPT_ENTRY(gpt, userdata_id)->first_lba;
 
-    printf("userdata: %u\n", userdata_id);
-
-    u8 buf[512];
-
-    if (sd_read(userdata_lba, 1, (u32*)buf)) {
-        printf("failed to read gpt header\n");
-        hang();
+    ext2_mount(userdata_lba + 0x800);
+    struct inode root;
+    ext2_lookup("/", &root);
+    struct inode f;
+    if (!ext2_lookup("/extlinux/extlinux.conf", &f)) {
+        static char cfg[8192] __attribute__((aligned(4)));
+        int n  = ext2_read_file(&f, cfg, sizeof(cfg) - 1);
+        cfg[n] = 0;
+        puts(cfg); // конфиг загрузки
     }
-
-    for (u32 i = 0; i < 512; i += 16) {
-        printf("%04x:", i);
-        printf(" %02x", buf[i + 0]);
-        printf(" %02x", buf[i + 1]);
-        printf(" %02x", buf[i + 2]);
-        printf(" %02x", buf[i + 3]);
-        printf(" %02x", buf[i + 4]);
-        printf(" %02x", buf[i + 5]);
-        printf(" %02x", buf[i + 6]);
-        printf(" %02x", buf[i + 7]);
-        printf(" %02x", buf[i + 8]);
-        printf(" %02x", buf[i + 9]);
-        printf(" %02x", buf[i + 10]);
-        printf(" %02x", buf[i + 11]);
-        printf(" %02x", buf[i + 12]);
-        printf(" %02x", buf[i + 13]);
-        printf(" %02x", buf[i + 14]);
-        printf(" %02x\n", buf[i + 15]);
-    }
-
-    gpt = read_gpt(userdata_lba);
-
-    if (gpt == NULL) {
-        printf("Failed to read userdata GPT table\n");
-        hang();
-    }
-
-    printf("%d\n", gpt->entry_count);
-
-    /* printf("crc_specified: %x\n", gpt->crc_specified); */
-    /* printf("current_lba: %ld\n", gpt->current_lba); */
-    /* printf("backup_lba: %ld\n", gpt->backup_lba); */
-    /* printf("table_lba: %ld\n", gpt->table_lba); */
-    /* printf("entry_count: %d\n", gpt->entry_count); */
-    /* printf("entry_size: %d\n", gpt->entry_size); */
-    /* printf("entry_crc_specified: %x\n", gpt->entry_crc_specified); */
 
     hang();
 }
