@@ -2,6 +2,7 @@
 #include "devices/emmc.h"
 #include "log.h"
 #include "string.h"
+#include "utils.h"
 
 #define BAD 0xFFFFFFFFu
 
@@ -12,13 +13,6 @@ static struct {
 static u8 blkbuf[4096] __attribute__((aligned(4)));
 static u32 ind[3][1024];
 static u32 ind_blk[3];
-
-static inline u16 le16(const u8* p) {
-    return p[0] | (p[1] << 8);
-}
-static inline u32 le32(const u8* p) {
-    return p[0] | (p[1] << 8) | (p[2] << 16) | ((u32)p[3] << 24);
-}
 
 static int fs_read(u32 blk, u32 n, void* dst) {
     return sd_read(ext2_fs.part_lba + blk * ext2_fs.spb, n * ext2_fs.spb, dst);
