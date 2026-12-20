@@ -3,3 +3,7 @@ if FRAMEBUFFER
         bool "menu support"
         default y
 endif
+
+menuconfig FLASHLIGHT_DEMO
+    bool "control flashlight by volume keys"
+    default y
