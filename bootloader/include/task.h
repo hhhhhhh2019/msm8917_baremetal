@@ -13,7 +13,7 @@ typedef enum {
 typedef struct {
     struct registers* regs;
     task_state_t state;
-    u32 wake_tick;
+    u64 wake_tick;
 } task_t;
 
 void task_system_init();

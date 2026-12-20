@@ -90,7 +90,7 @@ void task_sleep_ms(u64 ms) {
     if (ms == 0)
         return task_yield();
 
-    u64 ticks = (get_cntfrq() * (u64)ms) / 1000ULL;
+    u64 ticks = (get_cntfrq() * ms) / 1000ULL;
 
     u64 daif;
     asm volatile("mrs %0, daif; msr daifset, #15" : "=r"(daif)::"memory");
