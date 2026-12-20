@@ -2,10 +2,10 @@
 #define GPIO_H_
 
 #define TLMM_BASE           0x1000000ULL
-#define GPIO_CTL(n)         ((u32*)(TLMM_BASE + (n) * 0x1000 + 0))
-#define GPIO_IO(n)          ((u32*)(TLMM_BASE + (n) * 0x1000 + 4))
-#define GPIO_INTR_CFG(n)    ((u32*)(TLMM_BASE + (n) * 0x1000 + 8))
-#define GPIO_INTR_STATUS(n) ((u32*)(TLMM_BASE + (n) * 0x1000 + 12))
+#define GPIO_CTL(n)         ((volatile u32*)(TLMM_BASE + (n) * 0x1000 + 0))
+#define GPIO_IO(n)          ((volatile u32*)(TLMM_BASE + (n) * 0x1000 + 4))
+#define GPIO_INTR_CFG(n)    ((volatile u32*)(TLMM_BASE + (n) * 0x1000 + 8))
+#define GPIO_INTR_STATUS(n) ((volatile u32*)(TLMM_BASE + (n) * 0x1000 + 12))
 
 enum GPIOFunc {
     GPIO_FUNC_GPIO = 0,

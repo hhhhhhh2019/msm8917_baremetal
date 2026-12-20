@@ -9,16 +9,16 @@
 
 #define CHNL_IDX(slave, ppid) ((slave << 8) | ppid)
 
-#define PMIC_ARB_REG_CHNL(n) ((u32*)(SPMI_CORE + 0x800 + (n) * 4))
+#define PMIC_ARB_REG_CHNL(n) ((volatile u32*)(SPMI_CORE + 0x800 + (n) * 4))
 
-#define PMIC_ARB_CHNLn(n)          ((u32*)(SPMI_CHNLS + (n) * 0x8000))
+#define PMIC_ARB_CHNLn(n)          ((volatile u32*)(SPMI_CHNLS + (n) * 0x8000))
 #define PMIC_ARB_CHNLn_CMD(n)      (PMIC_ARB_CHNLn(n) + 0)
 #define PMIC_ARB_CHNLn_CONFIG(n)   (PMIC_ARB_CHNLn(n) + 1)
 #define PMIC_ARB_CHNLn_STATUS(n)   (PMIC_ARB_CHNLn(n) + 2)
 #define PMIC_ARB_CHNLn_WDATA(n, x) (PMIC_ARB_CHNLn(n) + 4 + (x))
 #define PMIC_ARB_CHNLn_RDATA(n, x) (PMIC_ARB_CHNLn(n) + 6 + (x))
 
-#define PMIC_ARB_IRQ(n)        ((u32*)(SPMI_INTR + 0x1000 * (n)))
+#define PMIC_ARB_IRQ(n)        ((volatile u32*)(SPMI_INTR + 0x1000 * (n)))
 #define PMIC_ARB_IRQ_ENABLE(n) (PMIC_ARB_IRQ(n) + 0)
 #define PMIC_ARB_IRQ_STATUS(n) (PMIC_ARB_IRQ(n) + 1)
 #define PMIC_ARB_IRQ_CLEAR(n)  (PMIC_ARB_IRQ(n) + 2)
@@ -62,6 +62,6 @@ enum pmic_arb_chnl_status {
 
 void pmic_arb_init();
 i32 pmic_arb_read(u8 sid, u16 addr, u8 len, u8* data);
-i32 pmic_arb_write(u8 sid, u16 addr, u8 len, u8* data);
+i32 pmic_arb_write(u8 sid, u16 addr, u8 len, const u8* data);
 
 #endif // SPMI_H_

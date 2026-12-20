@@ -1,6 +1,6 @@
 #include "devices/spmi.h"
 
-//TODO: есть вероятность, что оно не работает
+// TODO: есть вероятность, что оно не работает
 
 static i16 channels[1 << 12]; // 8 + 4 бит
 
@@ -39,106 +39,86 @@ void pmic_arb_init() {
     }
 }
 
-void pmic_arb_write_wdata4(u8 chnl, u8 reg, u8 d0, u8 d1, u8 d2, u8 d3) {
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-    *PMIC_ARB_CHNLn_WDATA(chnl, reg) =
-             d0 | (d1 << 8) | (d2 << 16) | (d3 << 24));
-#else
-    *PMIC_ARB_CHNLn_WDATA(chnl, reg) = d3 | (d2 << 8) | (d1 << 16) | (d0 << 24);
-#endif
+static void pmic_arb_write_wdata(u8 chnl, u8 reg, u8 count, const u8* data) {
+    u32 val = 0;
+    for (u8 i = 0; i < count; i++) {
+        val |= ((u32)data[i]) << (i * 8);
+    }
+    *PMIC_ARB_CHNLn_WDATA(chnl, reg) = val;
 }
 
-void pmic_arb_write_wdata(u8 chnl, u8 reg, u32 data) {
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-    #error (src/spmi.c: pmic_arb_write_wdata: convert from big endian)
-#else
-    *PMIC_ARB_CHNLn_WDATA(chnl, reg) = data;
-#endif
+static void pmic_arb_read_rdata(u8 chnl, u8 reg, u8 count, u8* data) {
+    u32 val = *PMIC_ARB_CHNLn_RDATA(chnl, reg);
+    for (u8 i = 0; i < count; i++) {
+        data[i] = (val >> (i * 8)) & 0xff;
+    }
 }
 
-void pmic_arb_read_wdata(u8 chnl, u8 reg, u8 count, u8* data) {
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-    u32 val = *PMIC_ARB_CHNLn_RDATA(chnl, reg);
-    for (u32 i = 0; i < count; i++) {
-        data[i] = (val >> (count - i) * 8) & 0xff;
+static i32 pmic_arb_wait_done(i32 apid) {
+    u32 timeout = 1000000;
+    u32 val;
+    do {
+        val = *PMIC_ARB_CHNLn_STATUS(apid);
+        if (val & PMIC_ARB_STATUS_DONE) {
+            return (i32)(val ^ PMIC_ARB_STATUS_DONE); // 0 если без ошибок
+        }
+    } while (--timeout > 0);
+    return -2; // timeout
+}
+
+i32 pmic_arb_write(u8 sid, u16 addr, u8 len, const u8* data) {
+    if (len == 0 || len > 8 || !data)
+        return -3;
+
+    u8 ppid   = (addr >> 8) & 0xff;
+    u8 offset = addr & 0xff;
+
+    i32 apid = channels[CHNL_IDX(sid, ppid)];
+    if (apid == -1)
+        return -1;
+
+    // 1. Сначала кладём данные в WDATA0 / WDATA1
+    for (u8 i = 0; i < len; i += 4) {
+        u8 chunk = (len - i > 4) ? 4 : (len - i);
+        pmic_arb_write_wdata(apid, i / 4, chunk, data + i);
     }
-#else
-    u32 val = *PMIC_ARB_CHNLn_RDATA(chnl, reg);
-    for (u32 i = 0; i < count; i++) {
-        data[i] = (val >> i * 8) & 0xff;
-    }
-#endif
+
+    // 2. Потом отправляем команду
+    u32 cmd = ((u32)PMIC_ARB_OP_EXT_WRITEL << PMIC_ARB_CMD_OPCODE_SHIFT)
+            | ((u32)0 << PMIC_ARB_CMD_PRIORITY_SHIFT)
+            | ((u32)offset << PMIC_ARB_CMD_ADDR_OFFSET_SHIFT)
+            | ((u32)(len - 1) << PMIC_ARB_CMD_BYTE_CNT_SHIFT);
+
+    *PMIC_ARB_CHNLn_CMD(apid) = cmd;
+
+    return pmic_arb_wait_done(apid);
 }
 
 i32 pmic_arb_read(u8 sid, u16 addr, u8 len, u8* data) {
+    if (len == 0 || len > 8 || !data)
+        return -3;
+
     u8 ppid   = (addr >> 8) & 0xff;
     u8 offset = addr & 0xff;
 
     i32 apid = channels[CHNL_IDX(sid, ppid)];
-
     if (apid == -1)
         return -1;
 
-    u32 cmd = (PMIC_ARB_OP_EXT_READL << PMIC_ARB_CMD_OPCODE_SHIFT)
-            | (0 << PMIC_ARB_CMD_PRIORITY_SHIFT) | // TODO
-              (offset << PMIC_ARB_CMD_ADDR_OFFSET_SHIFT)
-            | ((len - 1) << PMIC_ARB_CMD_BYTE_CNT_SHIFT);
+    u32 cmd = ((u32)PMIC_ARB_OP_EXT_READL << PMIC_ARB_CMD_OPCODE_SHIFT)
+            | ((u32)0 << PMIC_ARB_CMD_PRIORITY_SHIFT)
+            | ((u32)offset << PMIC_ARB_CMD_ADDR_OFFSET_SHIFT)
+            | ((u32)(len - 1) << PMIC_ARB_CMD_BYTE_CNT_SHIFT);
 
     *PMIC_ARB_CHNLn_CMD(apid) = cmd;
 
-    volatile u32 val;
-    volatile u32 timeout = 1000000;
-    do {
-        val = *PMIC_ARB_CHNLn_STATUS(apid);
-        timeout--;
-    } while (timeout > 0 && !(val & PMIC_ARB_STATUS_DONE));
+    i32 err = pmic_arb_wait_done(apid);
+    if (err != 0)
+        return err;
 
-    if (timeout == 0)
-        return -2;
-
-    u32 error = val ^ PMIC_ARB_STATUS_DONE;
-
-    if (error) {
-        return error;
-    }
-
-    for (u32 i = 0; i < len; i += 4) {
-        pmic_arb_read_wdata(apid, i / 4, len - i > 4 ? 4 : len - i, data + i);
-    }
-
-    return 0;
-}
-
-i32 pmic_arb_write(u8 sid, u16 addr, u8 len, u8* data) {
-    u8 ppid   = (addr >> 8) & 0xff;
-    u8 offset = addr & 0xff;
-
-    i32 apid = channels[CHNL_IDX(sid, ppid)];
-
-    if (apid == -1)
-        return -1;
-
-    u32 cmd = (PMIC_ARB_OP_EXT_WRITEL << PMIC_ARB_CMD_OPCODE_SHIFT)
-            | (0 << PMIC_ARB_CMD_PRIORITY_SHIFT) | // TODO
-              (offset << PMIC_ARB_CMD_ADDR_OFFSET_SHIFT)
-            | ((len - 1) << PMIC_ARB_CMD_BYTE_CNT_SHIFT);
-
-    *PMIC_ARB_CHNLn_CMD(apid) = cmd;
-
-    volatile u32 val;
-    volatile u32 timeout = 1000000;
-    do {
-        val = *PMIC_ARB_CHNLn_STATUS(apid);
-        timeout--;
-    } while (timeout > 0 && !(val & PMIC_ARB_STATUS_DONE));
-
-    if (timeout == 0)
-        return -2;
-
-    u32 error = val ^ PMIC_ARB_STATUS_DONE;
-
-    if (error) {
-        return error;
+    for (u8 i = 0; i < len; i += 4) {
+        u8 chunk = (len - i > 4) ? 4 : (len - i);
+        pmic_arb_read_rdata(apid, i / 4, chunk, data + i);
     }
 
     return 0;

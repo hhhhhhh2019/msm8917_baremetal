@@ -17,8 +17,11 @@ void flashlight_demo_loop(void*) {
     bool enable = false;
 
     while (1) {
+        event_t event = event_wait();
+        if (event == EV_BTN_VOL_DOWN)
+            enable = false;
+        if (event == EV_BTN_VOL_UP)
+            enable = true;
         flashlight_set(enable);
-        enable = !enable;
-        event_wait();
     }
 }

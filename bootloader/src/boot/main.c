@@ -1,6 +1,8 @@
 #include "boot/mmu.h"
 #include "devices/emmc.h"
 #include "devices/gic.h"
+#include "devices/gpio.h"
+#include "devices/spmi.h"
 #include "event_queue.h"
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
@@ -12,6 +14,42 @@
 extern int (*__init_array_start[])(void);
 extern int (*__init_array_end[])(void);
 u64 aboot_dtb_address;
+
+struct registers* tlmm_handler(u32 irq, struct registers* regs) {
+    tlmm_set_status(91, 0);
+
+    if (tlmm_get_mode(91) == 0) {
+        event_send(EV_BTN_VOL_UP);
+    }
+
+    return regs;
+}
+
+#define PON_SID  0x00
+#define PON_PPID 0x08
+#define PON_BASE 0x0800
+
+// Регистры прерываний PON (стандартная карта SPMI peripheral)
+#define PON_INT_RT_STS   (PON_BASE + 0x10) // текущее состояние пинов (Real-Time)
+#define PON_INT_SET_TYPE (PON_BASE + 0x11) // 0 = level, 1 = edge
+#define PON_INT_POL_HIGH (PON_BASE + 0x12) // 1 = rising / high
+#define PON_INT_POL_LOW  (PON_BASE + 0x13) // 1 = falling / low
+#define PON_INT_LATCHED_CLR                                   \
+    (PON_BASE + 0x14) // запись 1 сбрасывает защёлкнутый флаг
+#define PON_INT_EN_SET      (PON_BASE + 0x15) // запись 1 включает прерывание
+#define PON_INT_EN_CLR      (PON_BASE + 0x16) // запись 1 выключает прерывание
+#define PON_INT_LATCHED_STS (PON_BASE + 0x18) // какие прерывания сработали
+
+#define PON_BIT_PWRKEY (1 << 0) // linux,code 0x74 (KEY_POWER)
+#define PON_BIT_RESIN  (1 << 1) // linux,code 0x72 (KEY_VOLUMEDOWN)
+#define PON_BTN_MASK   (PON_BIT_PWRKEY | PON_BIT_RESIN)
+
+u8 pon_read_buttons(void) {
+    u8 sts = 0;
+    if (pmic_arb_read(PON_SID, PON_INT_RT_STS, 1, &sts) != 0)
+        return 0;
+    return sts & PON_BTN_MASK;
+}
 
 void main() {
     fb_draw_at((void*)0x90001000ULL);
@@ -36,6 +74,13 @@ void main() {
 #endif
 
     task_system_init();
+    pmic_arb_init();
+
+    tlmm_cfg(91, GPIO_PULL_UP, GPIO_FUNC_GPIO, GPIO_2MA, GPIO_INPUT);
+    tlmm_int_cfg(91, true, GPIO_ACTIVE_LOW, GPIO_DETECT_DEDGE, true, 4);
+
+    gic_unmask_interrupt(240);
+    set_irq_handler(240, &tlmm_handler);
 
     for (int (**foo)(void) = __init_array_start; foo < __init_array_end;
          foo++) {
@@ -52,9 +97,27 @@ void main() {
 
 emmc_ready:
 
+    u8 prev = pon_read_buttons();
+
+    while (1) {
+        u8 curr    = pon_read_buttons();
+        u8 pressed = curr & ~prev; // ловим только момент нажатия (0 -> 1)
+
+        if (pressed & PON_BIT_PWRKEY) {
+            printf("POWER pressed\n");
+            event_send(EV_BTN_POWER);
+        }
+        if (pressed & PON_BIT_RESIN) {
+            printf("VOL_DOWN pressed\n");
+            event_send(EV_BTN_VOL_DOWN);
+        }
+
+        prev = curr;
+        task_sleep_ms(20); // простой опрос + антидребезг
+    }
+
     // go idle
     while (1) {
         asm volatile("wfi");
-        event_send(EV_BTN_VOL_UP);
     }
 }
