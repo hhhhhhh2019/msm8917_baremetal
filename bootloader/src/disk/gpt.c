@@ -12,7 +12,6 @@ struct GPT* read_gpt(u64 lba) {
         return gpt;
 
     if (sd_read(lba, 1, (u32*)buf)) {
-        printf("failed to read gpt header\n");
         return NULL;
     }
 

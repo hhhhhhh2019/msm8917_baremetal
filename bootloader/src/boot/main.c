@@ -13,7 +13,6 @@
 
 extern int (*__init_array_start[])(void);
 extern int (*__init_array_end[])(void);
-u64 aboot_dtb_address;
 
 #define PON_SID  0x00
 #define PON_PPID 0x08
@@ -136,7 +135,27 @@ void main() {
     puts("mmu finished\n");
 #endif
 
+    for (u32 i = 0; i < 16; i++) {
+        if (emmc_init() == 0)
+            goto emmc_ready;
+    }
+
+    printf("Failed to initialize emmc\n");
+    hang();
+
+emmc_ready:
+
     task_system_init();
+
+    printf("Use can use volup and voldown buttons to enable and disable "
+           "flashlight\n");
+    printf("Use power button to start linux once it's ready\n");
+
+    for (int (**foo)(void) = __init_array_start; foo < __init_array_end;
+         foo++) {
+        if ((*foo)())
+            hang();
+    }
     pmic_arb_init();
 
     tlmm_cfg(91, GPIO_PULL_UP, GPIO_FUNC_GPIO, GPIO_2MA, GPIO_INPUT);
@@ -145,20 +164,6 @@ void main() {
     gic_unmask_interrupt(240);
     set_irq_handler(240, &tlmm_handler);
 
-    for (int (**foo)(void) = __init_array_start; foo < __init_array_end;
-         foo++) {
-        if ((*foo)())
-            hang();
-    }
-
-    for (u32 i = 0; i < 16; i++) {
-        if (emmc_init() == 0)
-            goto emmc_ready;
-    }
-
-    hang();
-
-emmc_ready:
     pon_irq_init();
 
     // go idle

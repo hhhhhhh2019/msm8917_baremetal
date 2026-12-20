@@ -58,7 +58,7 @@ hang:
     .global start_linux
     .type start_linux@function
 start_linux:
-msr daifset, #15
+    msr daifset, #15
     mov x19, x0
     mov x20, x1
     dsb sy

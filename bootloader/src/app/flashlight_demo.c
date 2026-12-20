@@ -6,7 +6,6 @@
 
 __attribute__((constructor)) int init_flashlight_demo() {
     flashlight_init();
-    printf("some delay. idk\n");
     task_create(flashlight_demo_loop, NULL);
     return 0;
 }

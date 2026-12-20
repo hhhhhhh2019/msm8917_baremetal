@@ -20,6 +20,7 @@ static int wait_int(u32 mask, u32* out) {
 
 static void sd_reset_lines(void) {
     *EMMC_HC_SOFTWARE_RESET = 0x06;
+    *EMMC_HC_INT_STATUS     = 0xFFFFFFFF;
     while (*EMMC_HC_SOFTWARE_RESET & 0x06)
         ;
 }
@@ -32,6 +33,7 @@ static void sd_abort(void) {
 
 int emmc_init() {
     *EMMC_HC_SOFTWARE_RESET = 0x01;
+    *EMMC_HC_INT_STATUS     = 0xFFFFFFFF;
     for (int i = 0; (*EMMC_HC_SOFTWARE_RESET & 1) && i < 1000; i++)
         delay_us(10);
     *EMMC_HC_VENDOR_SPEC = 0xA9C | (1 << 15) | (1 << 16);
@@ -82,13 +84,20 @@ int emmc_init() {
     *EMMC_HC_CLOCK_CONTROL |= 0x4;
     delay_us(2000);
 
+    int ready = 0;
     u32 r;
     sd_cmd(0x0000, 0, 0, NULL);
     delay_us(2000);
     for (int i = 0; i < 100; i++) {
-        if (!sd_cmd(0x0102, 0x40FF8080, 0, &r) && (r & 0x80000000))
+        if (!sd_cmd(0x0102, 0x40FF8080, 0, &r) && (r & 0x80000000)) {
+            ready = 1;
             break;
+        }
         delay_us(10000);
+    }
+    if (!ready) {
+        printf("emmc: CMD1 timeout, r=%x\n", r);
+        return -2;
     }
     sd_cmd(0x0209, 0, 0, NULL);
     sd_cmd(0x031A, 1 << 16, 0, NULL);
@@ -96,11 +105,11 @@ int emmc_init() {
     sd_cmd(0x061B, 0x03B70200, 0, NULL);
     *EMMC_HC_HOST_CONTROL |= 0x20;
 
-    u32 d = *EMMC_HC_DLL_CONFIG;
-    d |= (1u << 30);
-    *EMMC_HC_DLL_CONFIG = d;
-    d |= (1u << 29);
-    *EMMC_HC_DLL_CONFIG = d;
+    /* u32 d = *EMMC_HC_DLL_CONFIG; */
+    /* d |= (1u << 30); */
+    /* *EMMC_HC_DLL_CONFIG = d; */
+    /* d |= (1u << 29); */
+    /* *EMMC_HC_DLL_CONFIG = d; */
 
     return 0;
 }
@@ -146,7 +155,7 @@ int sd_read(u32 lba, u32 count, u32* buf) {
         u32 n = count > 65535 ? 65535 : count;
 
         *EMMC_HC_BLOCK_SIZE  = 512;
-        *EMMC_HC_BLOCK_COUNT = count;
+        *EMMC_HC_BLOCK_COUNT = n;
         if (sd_cmd(0x123A, lba, 0x36, NULL))
             return -1;
 
