@@ -50,7 +50,8 @@ static inline void set_vector_table(u64* addr) {
     set_vbar((u64)addr);
 }
 
-void int_sync_handler(u64 esr, u64 elr, u64 spsr, u64 far);
+struct registers* int_sync_handler(struct registers*, u64 esr, u64 elr,
+                                   u64 spsr, u64 far);
 struct registers* int_irq_handler(struct registers*);
 void int_fiq_handler();
 void int_serror_handler();

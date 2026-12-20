@@ -2,13 +2,19 @@
 #include "devices/gic.h"
 #include "graphics/fb.h"
 #include "log.h"
+#include "task.h"
 
 static irq_handler irq_handlers[512] = {0};
 
-void int_sync_handler(u64 esr, u64 elr, u64 spsr, u64 far) {
+struct registers* int_sync_handler(struct registers* regs, u64 esr, u64 elr,
+                                   u64 spsr, u64 far) {
+    if ((esr >> 26) == 0x15) {
+        return task_switch(regs);
+    }
+
     printf("\nsynchronous: esr: %x elr: %x spsr: %x far: %x\n", esr, elr, spsr,
            far);
-    fb_flush();
+    return regs;
 }
 
 struct registers* int_irq_handler(struct registers* regs) {
@@ -28,18 +34,15 @@ struct registers* int_irq_handler(struct registers* regs) {
 
 void int_fiq_handler() {
     printf("fiq");
-    fb_flush();
 }
 
 void int_serror_handler() {
     printf("serror");
-    fb_flush();
 }
 
 void set_irq_handler(u32 irq, irq_handler handler) {
     if (irq > sizeof(irq_handlers) / sizeof(irq_handler)) {
         printf("\ntoo big irq number: %d", irq);
-        fb_flush();
         return;
     }
 

@@ -76,11 +76,13 @@ get_vbar:
 sync_handler:
     int_enter
 
-    mrs x0, esr_el1
-    mrs x1, elr_el1
-    mrs x2, spsr_el1
-    mrs x3, far_el1
+    mov x0, sp
+    mrs x1, esr_el1
+    mrs x2, elr_el1
+    mrs x3, spsr_el1
+    mrs x4, far_el1
     bl int_sync_handler
+    mov sp, x0
 
     int_exit
 

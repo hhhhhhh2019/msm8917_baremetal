@@ -3,8 +3,9 @@
 #include "log.h"
 #include "task.h"
 
-__attribute__((constructor)) void init_menu() {
+__attribute__((constructor)) int init_menu() {
     task_create(menu_loop, NULL);
+    return 0;
 }
 
 void rect(u32 x, u32 y, u32 w, u32 h, color_t color) {
@@ -16,9 +17,9 @@ void rect(u32 x, u32 y, u32 w, u32 h, color_t color) {
 }
 
 void menu_draw() {
-    rect(100, 100, 520, 40, (color_t){255,255,255});
-    rect(100, 160, 520, 40, (color_t){255,255,255});
-    rect(100, 220, 520, 40, (color_t){255,255,255});
+    rect(100, 100, 520, 40, (color_t){255, 255, 255});
+    rect(100, 160, 520, 40, (color_t){255, 255, 255});
+    rect(100, 220, 520, 40, (color_t){255, 255, 255});
 }
 
 void menu_loop(void*) {
