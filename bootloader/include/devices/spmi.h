@@ -61,6 +61,7 @@ enum pmic_arb_chnl_status {
 };
 
 void pmic_arb_init();
+i16 pmic_arb_get_apid(size_t sid, size_t ppid);
 i32 pmic_arb_read(u8 sid, u16 addr, u8 len, u8* data);
 i32 pmic_arb_write(u8 sid, u16 addr, u8 len, const u8* data);
 

@@ -15,16 +15,6 @@ extern int (*__init_array_start[])(void);
 extern int (*__init_array_end[])(void);
 u64 aboot_dtb_address;
 
-struct registers* tlmm_handler(u32 irq, struct registers* regs) {
-    tlmm_set_status(91, 0);
-
-    if (tlmm_get_mode(91) == 0) {
-        event_send(EV_BTN_VOL_UP);
-    }
-
-    return regs;
-}
-
 #define PON_SID  0x00
 #define PON_PPID 0x08
 #define PON_BASE 0x0800
@@ -43,6 +33,79 @@ struct registers* tlmm_handler(u32 irq, struct registers* regs) {
 #define PON_BIT_PWRKEY (1 << 0) // linux,code 0x74 (KEY_POWER)
 #define PON_BIT_RESIN  (1 << 1) // linux,code 0x72 (KEY_VOLUMEDOWN)
 #define PON_BTN_MASK   (PON_BIT_PWRKEY | PON_BIT_RESIN)
+
+struct registers* tlmm_handler(u32 irq, struct registers* regs) {
+    tlmm_set_status(91, 0);
+
+    if (tlmm_get_mode(91) == 0) {
+        event_send(EV_BTN_VOL_UP);
+    }
+
+    return regs;
+}
+
+static i32 pon_apid = -1;
+
+static struct registers* pon_irq_handler(u32, struct registers* regs) {
+    if (pon_apid < 0)
+        return regs;
+
+    u32 arb_sts = *PMIC_ARB_IRQ_STATUS(pon_apid);
+    if (arb_sts == 0)
+        return regs;
+
+    u8 latched = 0;
+    u8 rt      = 0;
+    pmic_arb_read(PON_SID, PON_INT_LATCHED_STS, 1, &latched);
+    pmic_arb_read(PON_SID, PON_INT_RT_STS, 1, &rt);
+
+    u8 clr = latched & PON_BTN_MASK;
+    if (clr) {
+        pmic_arb_write(PON_SID, PON_INT_LATCHED_CLR, 1, &clr);
+    }
+    *PMIC_ARB_IRQ_CLEAR(pon_apid) = arb_sts;
+
+    if ((latched & PON_BIT_PWRKEY) && (rt & PON_BIT_PWRKEY)) {
+        event_send(EV_BTN_POWER);
+    }
+    if ((latched & PON_BIT_RESIN) && (rt & PON_BIT_RESIN)) {
+        event_send(EV_BTN_VOL_DOWN);
+    }
+
+    return regs;
+}
+
+void pon_irq_init(void) {
+    pon_apid = pmic_arb_get_apid(PON_SID, PON_PPID);
+    if (pon_apid < 0) {
+        printf("PON apid not found\n");
+        return;
+    }
+
+    u8 val;
+
+    val = PON_BTN_MASK;
+    pmic_arb_write(PON_SID, PON_INT_EN_CLR, 1, &val);
+
+    val = PON_BTN_MASK;
+    pmic_arb_write(PON_SID, PON_INT_SET_TYPE, 1, &val);
+
+    val = PON_BTN_MASK;
+    pmic_arb_write(PON_SID, PON_INT_POL_HIGH, 1, &val);
+    val = 0x00;
+    pmic_arb_write(PON_SID, PON_INT_POL_LOW, 1, &val);
+
+    val = 0xFF;
+    pmic_arb_write(PON_SID, PON_INT_LATCHED_CLR, 1, &val);
+    *PMIC_ARB_IRQ_CLEAR(pon_apid) = 0x1;
+
+    val = PON_BTN_MASK;
+    pmic_arb_write(PON_SID, PON_INT_EN_SET, 1, &val);
+
+    *PMIC_ARB_IRQ_ENABLE(pon_apid) = 1;
+    set_irq_handler(SPMI_IRQ, pon_irq_handler);
+    gic_unmask_interrupt(SPMI_IRQ);
+}
 
 u8 pon_read_buttons(void) {
     u8 sts = 0;
@@ -96,25 +159,7 @@ void main() {
     hang();
 
 emmc_ready:
-
-    u8 prev = pon_read_buttons();
-
-    while (1) {
-        u8 curr    = pon_read_buttons();
-        u8 pressed = curr & ~prev; // ловим только момент нажатия (0 -> 1)
-
-        if (pressed & PON_BIT_PWRKEY) {
-            printf("POWER pressed\n");
-            event_send(EV_BTN_POWER);
-        }
-        if (pressed & PON_BIT_RESIN) {
-            printf("VOL_DOWN pressed\n");
-            event_send(EV_BTN_VOL_DOWN);
-        }
-
-        prev = curr;
-        task_sleep_ms(20); // простой опрос + антидребезг
-    }
+    pon_irq_init();
 
     // go idle
     while (1) {

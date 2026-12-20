@@ -5,10 +5,6 @@
 static i16 channels[1 << 12]; // 8 + 4 бит
 
 void pmic_arb_init() {
-    /* u32 arb_ver = *SPMI_CORE; */
-
-    /* printf("arb_ver: %x\n", arb_ver); */
-
     for (u32 i = 0; i < sizeof(channels) / sizeof(channels[0]); i++) {
         channels[i] = -1;
     }
@@ -23,20 +19,11 @@ void pmic_arb_init() {
         u8 ppid_address = (reg >> 8) & 0xff;
 
         channels[CHNL_IDX(slave_id, ppid_address)] = i;
-
-        /* fb_put_str("    "); */
-        /* fb_put_hex(i, 2); */
-        /* fb_put_str(": "); */
-        /* /\* fb_put_hex(reg, 6); *\/ */
-        /* fb_put_hex(slave_id, 1); */
-        /* fb_put_char(' '); */
-        /* fb_put_hex(ppid_address, 2); */
-        /* if (i % 6 == 5) { */
-        /*     fb_put_char('\n'); */
-        /* } else { */
-        /*     fb_put_str("  "); */
-        /* } */
     }
+}
+
+i16 pmic_arb_get_apid(size_t sid, size_t ppid) {
+    return channels[CHNL_IDX(sid, ppid)];
 }
 
 static void pmic_arb_write_wdata(u8 chnl, u8 reg, u8 count, const u8* data) {
