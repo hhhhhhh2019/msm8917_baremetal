@@ -10,3 +10,4 @@ OBJ += $(build)/utils.o
 OBJ += $(build)/string.o
 OBJ += $(build)/log.o
 OBJ += $(build)/task.o
+OBJ += $(build)/extlinux.o

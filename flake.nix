@@ -31,6 +31,7 @@
       nativeBuildInputs = with pkgs; [
         android-tools
         edl
+        dtc
       ];
     };
   in {

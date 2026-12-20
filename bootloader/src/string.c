@@ -39,6 +39,19 @@ int strcmp(const char* s1, const char* s2) {
     }
 }
 
+int strncmp(const char* s1, const char* s2, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        int v = *s1 - *s2;
+        if (v != 0)
+            return v;
+        if (*s1 == 0 && *s2 == 0)
+            return 0;
+        s1++;
+        s2++;
+    }
+    return 0;
+}
+
 int strcmp_utf16(const u16* s1, const u16* s2) {
     while (1) {
         int v = *s1 - *s2;
@@ -53,6 +66,15 @@ int strcmp_utf16(const u16* s1, const u16* s2) {
 
 char* strchr(const char* s, int c) {
     return memchr((void*)s, c, strlen(s) + 1);
+}
+
+char* strstr(const char* haystack, const char* needle) {
+    while (*haystack) {
+        if (strncmp(haystack, needle, strlen(needle)) == 0)
+            return haystack;
+        haystack++;
+    }
+    return NULL;
 }
 
 char* strrchr(const char* s, int c) {

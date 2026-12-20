@@ -24,7 +24,7 @@ LD_FLAGS += -nostdlib -gc-sections
 .PHONY: $(build)/boot.img menuconfig clean
 
 $(build)/bootloader-dtb: $(build)/bootloader.gz
-	cat $< ./pmos.dtb > $@
+	cat $< ./msm8917-xiaomi-rolex.dtb > $@
 
 $(build)/bootloader.gz: $(build)/bootloader.bin
 	$(GZIP) -9 -c $< > $@

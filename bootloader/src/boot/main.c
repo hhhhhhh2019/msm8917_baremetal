@@ -4,6 +4,7 @@
 #include "devices/qtimer.h"
 #include "disk/ext2.h"
 #include "disk/gpt.h"
+#include "extlinux.h"
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
 #include "libfdt.h"
@@ -12,6 +13,7 @@
 #include "task.h"
 #include "tinf.h"
 #include "utils.h"
+#include <string.h>
 
 static int chk(const char* what, int r) {
     if (r < 0) {
@@ -40,6 +42,13 @@ u64 aboot_dtb_address;
 
 void start_linux(u64 kernel_address, u64 dtb_address);
 
+void dtb_disable(char* name) {
+    int node = fdt_path_offset(dtb_image, name);
+    if (node >= 0) {
+        fdt_setprop_string(dtb_image, node, "status", "disabled");
+    }
+}
+
 void patch_dtb(u64 src, u64 initrd_pa, u64 initrd_len, const char* cmdline) {
     int r = fdt_check_header((void*)src);
     if (r) {
@@ -66,9 +75,35 @@ void patch_dtb(u64 src, u64 initrd_pa, u64 initrd_len, const char* cmdline) {
             fdt_node_offset_by_compatible(dtb_image, -1, "simple-framebuffer"));
     chk("fb status", fdt_setprop_string(dtb_image, fb, "status", "okay"));
 
+    int panel = chk(
+        "find panel",
+        fdt_path_offset(
+            dtb_image, "/soc@0/display-subsystem@1a00000/dsi@1a94000/panel@0"));
+
+    const char compat[] = "xiaomi,rolex-hx8394f-boe\0xiaomi,rolex-panel";
+    chk("panel compat",
+        fdt_setprop(dtb_image, panel, "compatible", compat, sizeof(compat)));
+
+    /* dtb_disable("/soc@0/dma-controller@7ac4000"); */
+    /* dtb_disable("/soc@0/i2c@78b6000"); */
+    /* dtb_disable("/soc@0/i2c@78b7000"); */
+    /* dtb_disable("/soc@0/mmc@7864900"); */
+
     chk("pack", fdt_pack(dtb_image));
     printf("patched: totalsize=%u initrd=%x+%x\n", fdt_totalsize(dtb_image),
            (u32)initrd_pa, (u32)initrd_len);
+}
+
+char* cfg_get_param(char* cfg, char* param) {
+    char* start = strstr(cfg, param);
+    if (start == NULL) {
+        printf("parameter %s was not found\n", param);
+        hang();
+    }
+    start     = strchr(start, ' ') + 1;
+    char* end = strchr(start, '\n');
+    *end      = 0;
+    return start;
 }
 
 void main() {
@@ -145,23 +180,36 @@ emmc_ready:
     ext2_lookup("/", &root);
     ext2_ls(&root);
 
-    char* kernel = "/vmlinuz";
-    char* initrd = "/initramfs";
-    char* dtb    = "/";
-
     int n;
 
-    // TODO: parsing extlinux.conf
-    /* struct inode config; */
-    /* if (ext2_lookup("/extlinux/extlinux.conf", &config)) { */
-    /*     printf("failed to read bootloader configuration!\n"); */
-    /*     hang(); */
-    /* } */
+    struct inode config;
+    if (ext2_lookup("/extlinux/extlinux.conf", &config)) {
+        printf("failed to read bootloader configuration!\n");
+        hang();
+    }
 
-    /* static char cfg[8192] __attribute__((aligned(4))); */
-    /* n      = ext2_read_file(&config, cfg, sizeof(cfg) - 1); */
-    /* cfg[n] = 0; */
-    /* puts(cfg); */
+    static char cfg[8192] __attribute__((aligned(4)));
+    n      = ext2_read_file(&config, cfg, sizeof(cfg) - 1);
+    cfg[n] = 0;
+    puts(cfg);
+
+    struct extlinux_cfg extlinux;
+    parse_extlinux(cfg, &extlinux);
+
+    const char* kernel = extlinux.entries[0].kernel;
+    const char* initrd = extlinux.entries[0].initrd;
+
+    const char* cmdline_append = ""; //"modprobe.blacklist=msm";
+
+    char cmdline[strlen(extlinux.entries[0].append) + 1 + strlen(cmdline_append)
+                 + 1];
+    memcpy(cmdline, extlinux.entries[0].append,
+           strlen(extlinux.entries[0].append));
+    cmdline[strlen(extlinux.entries[0].append)] = ' ';
+    memcpy(cmdline + strlen(extlinux.entries[0].append) + 1, cmdline_append,
+           strlen(cmdline_append));
+    cmdline[strlen(extlinux.entries[0].append) + 1 + strlen(cmdline_append)] =
+        0;
 
     struct inode file;
     if (ext2_lookup(kernel, &file)) {
@@ -202,12 +250,7 @@ emmc_ready:
         hang();
     }
 
-    patch_dtb(aboot_dtb_address, (u64)initrd_image, initrd_len,
-              "pmos_boot_uuid=b1947f58-a45f-4fbe-b8ac-e293a3249345 "
-              "pmos_root_uuid=d42cc0b4-6ae2-4af8-992f-73f32e797e0e "
-              "pmos_rootfsopts=defaults loglevel=7 "
-              "ignore_loglevel printk.time=1 debug panic=5 clk_ignore_unused "
-              "pd_ignore_unused");
+    patch_dtb(aboot_dtb_address, (u64)initrd_image, n, cmdline);
 
     printf("starting linux\n");
 
