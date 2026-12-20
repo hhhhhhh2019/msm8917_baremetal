@@ -84,6 +84,12 @@ void patch_dtb(u64 src, u64 initrd_pa, u64 initrd_len, const char* cmdline) {
     chk("panel compat",
         fdt_setprop(dtb_image, panel, "compatible", compat, sizeof(compat)));
 
+    int touchscreen =
+        chk("find touchscreen",
+            fdt_path_offset(dtb_image, "/soc@0/i2c@78b7000/touchscreen@5d"));
+    chk("touchscreen status",
+        fdt_setprop_string(dtb_image, touchscreen, "status", "okay"));
+
     /* dtb_disable("/soc@0/dma-controller@7ac4000"); */
     /* dtb_disable("/soc@0/i2c@78b6000"); */
     /* dtb_disable("/soc@0/i2c@78b7000"); */
