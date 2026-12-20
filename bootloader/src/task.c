@@ -63,7 +63,7 @@ void task_exit() {
         asm volatile("wfi");
 }
 
-void task_create(void (*func)(void*), void* data) {
+u64 task_create(void (*func)(void*), void* data) {
     size_t tid = 0;
     for (; tid < CONFIG_TASKS_MAX_COUNT && tasks[tid].state != TASK_DEAD; tid++)
         ;
@@ -84,6 +84,8 @@ void task_create(void (*func)(void*), void* data) {
     tasks[tid].regs->x30  = (u64)task_exit;
 
     tasks[tid].state = TASK_READY;
+
+    return tid;
 }
 
 void task_sleep_ms(u64 ms) {
@@ -105,4 +107,17 @@ void task_sleep_ms(u64 ms) {
 
 void task_yield() {
     asm volatile("svc #0" ::: "memory");
+}
+
+u64 task_current() {
+    return curr_task;
+}
+
+void task_block() {
+    tasks[curr_task].state = TASK_BLOCKED;
+}
+
+void task_unblock(u64 task) {
+    if (tasks[task].state == TASK_BLOCKED)
+        tasks[task].state = TASK_READY;
 }

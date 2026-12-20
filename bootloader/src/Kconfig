@@ -9,3 +9,11 @@ config TASKS_MAX_COUNT
 config TASK_STACK_SIZE
        int "size of tasks stack"
        default 16384
+
+config EVENT_QUEUE_SIZE
+       int "size of one event queue"
+       default 16
+
+config MAX_EVENT_SUBSCRIBERS
+       int "max amount of event subscribers"
+       default 4

@@ -11,3 +11,4 @@ OBJ += $(build)/string.o
 OBJ += $(build)/log.o
 OBJ += $(build)/task.o
 OBJ += $(build)/extlinux.o
+OBJ += $(build)/event_queue.o

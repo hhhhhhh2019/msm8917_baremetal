@@ -1,6 +1,7 @@
 #include "boot/mmu.h"
 #include "devices/emmc.h"
 #include "devices/gic.h"
+#include "event_queue.h"
 #include "graphics/fb.h"
 #include "interrupts/interrupts.h"
 #include "libfdt.h"
@@ -54,5 +55,6 @@ emmc_ready:
     // go idle
     while (1) {
         asm volatile("wfi");
+        event_send(EV_BTN_VOL_UP);
     }
 }
